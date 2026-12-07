@@ -88,3 +88,163 @@ def test_invalid_deployment_status(client):
     )
 
     assert response.status_code == 422
+
+
+# ---------------- INCIDENT MANAGEMENT TESTS ----------------
+
+def test_create_incident(client):
+    response = client.post(
+        "/incidents",
+        json={
+            "title": "Payment Service Failure",
+            "description": "Payment service is not responding",
+            "service_name": "payment-service",
+            "severity": "high",
+        },
+    )
+
+    assert response.status_code == 201
+
+    data = response.json()
+    assert data["title"] == "Payment Service Failure"
+    assert data["service_name"] == "payment-service"
+    assert data["severity"] == "high"
+    assert data["status"] == "open"
+    assert data["recovery_attempts"] == 0
+    assert "id" in data
+
+
+def test_list_incidents(client):
+    response = client.get("/incidents")
+
+    assert response.status_code == 200
+    assert isinstance(response.json(), list)
+
+
+def test_filter_incidents_by_severity(client):
+    client.post(
+        "/incidents",
+        json={
+            "title": "Critical API Failure",
+            "description": "API is unavailable",
+            "service_name": "api-service",
+            "severity": "critical",
+        },
+    )
+
+    response = client.get("/incidents?severity=critical")
+
+    assert response.status_code == 200
+    assert all(
+        incident["severity"] == "critical"
+        for incident in response.json()
+    )
+
+
+def test_get_incident(client):
+    create_response = client.post(
+        "/incidents",
+        json={
+            "title": "Database Connection Issue",
+            "description": "Database connection is unstable",
+            "service_name": "database",
+            "severity": "medium",
+        },
+    )
+
+    incident_id = create_response.json()["id"]
+
+    response = client.get(f"/incidents/{incident_id}")
+
+    assert response.status_code == 200
+    assert response.json()["id"] == incident_id
+
+
+def test_update_incident(client):
+    create_response = client.post(
+        "/incidents",
+        json={
+            "title": "Initial Incident",
+            "description": "Initial incident description",
+            "service_name": "auth-service",
+            "severity": "low",
+        },
+    )
+
+    incident_id = create_response.json()["id"]
+
+    response = client.patch(
+        f"/incidents/{incident_id}",
+        json={
+            "severity": "high",
+            "status": "investigating",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["severity"] == "high"
+    assert response.json()["status"] == "investigating"
+
+
+def test_resolve_incident(client):
+    create_response = client.post(
+        "/incidents",
+        json={
+            "title": "Server Downtime",
+            "description": "Application server became unavailable",
+            "service_name": "web-server",
+            "severity": "critical",
+        },
+    )
+
+    incident_id = create_response.json()["id"]
+
+    response = client.post(
+        f"/incidents/{incident_id}/resolve"
+    )
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "resolved"
+    assert response.json()["resolved_at"] is not None
+
+
+def test_record_recovery_attempt(client):
+    create_response = client.post(
+        "/incidents",
+        json={
+            "title": "Service Recovery Test",
+            "description": "Testing recovery attempt tracking",
+            "service_name": "test-service",
+            "severity": "medium",
+        },
+    )
+
+    incident_id = create_response.json()["id"]
+
+    response = client.post(
+        f"/incidents/{incident_id}/recovery-attempts"
+    )
+
+    assert response.status_code == 200
+    assert response.json()["recovery_attempts"] == 1
+
+
+def test_incident_not_found(client):
+    response = client.get("/incidents/999999999")
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Incident not found"
+
+
+def test_invalid_incident_severity(client):
+    response = client.post(
+        "/incidents",
+        json={
+            "title": "Invalid Severity Test",
+            "description": "Testing invalid severity",
+            "service_name": "test-service",
+            "severity": "extreme",
+        },
+    )
+
+    assert response.status_code == 422

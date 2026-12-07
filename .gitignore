@@ -23,4 +23,18 @@ htmlcov/
 terraform/.terraform/
 terraform/*.tfstate
 terraform/*.tfstate.*
-terraform/*.tfplanp
+terraform/*.tfplan
+
+# Frontend
+node_modules/
+dist/
+
+# Backup files
+*.backup
+*.bak
+
+# Terraform folder (actual project folder name)
+terrafrom/.terraform/
+terrafrom/*.tfstate
+terrafrom/*.tfstate.*
+terrafrom/*.tfplan
